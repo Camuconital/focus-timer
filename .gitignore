@@ -1,0 +1,34 @@
+# Local dependencies and build products
+node_modules/
+dist/
+build/
+target/
+coverage/
+.vite/
+*.tsbuildinfo
+src-tauri/gen/schemas/
+
+# Private configuration and local data
+.env
+.env.*
+!.env.example
+*.key
+*.pfx
+*.pem
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+/local-data/
+/backups/
+
+# Test output, editors and operating systems
+playwright-report/
+test-results/
+.idea/
+*.suo
+*.user
+.DS_Store
+Thumbs.db
+Desktop.ini
