@@ -6,7 +6,11 @@ target/
 coverage/
 .vite/
 *.tsbuildinfo
-src-tauri/gen/schemas/
+release/
+.packages/
+*.userprefs
+/desktop/bin/
+/desktop/obj/
 
 # Private configuration and local data
 .env
