@@ -118,4 +118,3 @@ export function alertSound() {
 
 export const repoURL = 'https://github.com/Camuconital/focus-timer'
 export const windowsURL = repoURL + '/releases/latest/download/FocusTimer.exe'
-export const homeURL = 'https://camuconital.github.io/focus-timer/'

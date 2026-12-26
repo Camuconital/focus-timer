@@ -32,8 +32,7 @@ b,strong{font-weight:600}
 small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
 .stage{position:relative;isolation:isolate}
 .web{min-height:100vh;min-height:100svh;display:grid;align-items:center;justify-items:start;
-  padding:72px 6vw 86px max(6.5vw,calc(50vw - 518px));background:#91b2d7;
-  background:transparent}
+  padding:72px 6vw 86px max(6.5vw,calc(50vw - 518px))}
 .landscape{position:fixed;inset:0;pointer-events:none;z-index:-3;background:#a4c2e4 url('./lake.svg') center center/cover no-repeat}
 @media(prefers-color-scheme:dark){.landscape{filter:brightness(.70) saturate(.86)}}
 .window{position:relative;min-width:0;width:min(100%,500px);background:var(--sheet);overflow:hidden;z-index:1;user-select:none}
@@ -163,8 +162,7 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
 .edit-actions{grid-template-columns:minmax(72px,1fr) minmax(128px,1.65fr);margin-top:20px}
 .skip{display:flex;margin:11px auto 0;font-size:13px;min-height:31px}
 .site-links{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));right:4vw;color:white;gap:7px}
-.site-links a,.site-links button{background:#102e52b8;backdrop-filter:blur(14px);border-radius:22px;min-height:34px;padding:7px 13px;font-size:13px;color:white}
-.site-links .icon{display:none}
+.site-links a{background:#102e52b8;backdrop-filter:blur(14px);border-radius:22px;min-height:34px;padding:7px 13px;font-size:13px;color:white}
 .site-links a:hover{background:#12294bed}
 .site-links svg{width:15px;height:15px}
 .floating{z-index:4;position:fixed;color:var(--on-pill);user-select:none;max-width:calc(100vw - 16px)}
@@ -184,6 +182,9 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
 .caps-row{font-size:13px;margin-top:5px}
 .caps-row span{opacity:.8}
 .caps-actions{display:grid;grid-template-columns:1.25fr 1fr;gap:7px;margin-top:14px}
+.caps-log{width:100%;min-height:35px;margin-top:12px;font-size:13px;background:color-mix(in srgb,var(--on-pill) 13%,transparent)}
+.caps-log:hover:enabled{background:color-mix(in srgb,var(--on-pill) 23%,transparent)}
+.caps-log+.caps-actions{margin-top:7px}
 .caps-actions button{border-radius:12px;min-height:35px;font-size:13px;gap:5px}
 .caps-actions svg,.caps-pip svg{width:16px;height:16px}
 .caps-pip{width:100%;min-height:31px;margin-top:6px;font-size:12px;gap:5px}

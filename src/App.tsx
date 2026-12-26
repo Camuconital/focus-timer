@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   AlarmClockCheck, ChartNoAxesColumn, ChevronLeft, ChevronRight, Clock3,
-  Download, ExternalLink, Menu, Minus, NotebookPen, Pause, Pencil, PictureInPicture2,
+  Download, ExternalLink, Minus, NotebookPen, Pause, Pencil, PictureInPicture2,
   Play, Plus, Settings2, Settings as Cog, Volume2, VolumeX, X,
 } from 'lucide-react'
 import {
@@ -33,7 +33,6 @@ export default function App() {
   const [message,setMessage]=useState('')
   const [pip,setPip]=useState<Window|null>(null)
   const [storageWarning,warn]=useState(unavailable)
-  const [menu,openMenu]=useState(false)
   const container=useRef<HTMLElement>(null)
   const noticeTimer=useRef<number>(0)
   const handlingEnd=useRef(false)
@@ -88,7 +87,7 @@ export default function App() {
     tell(muted?'已静音，到点仍会提示':'已开启到点提示音')
   }
   function show(){
-    setMini(false); setScreen('timer'); openMenu(false)
+    setMini(false); setScreen('timer')
     if(bridge)post('restore')
     else if(pip){window.focus();pip.close();setPip(null)}
   }
@@ -220,8 +219,7 @@ export default function App() {
     const shortcuts=(e:KeyboardEvent)=>{
       if(e.isComposing)return
       if(e.key==='Escape'){
-        if(menu)openMenu(false)
-        else if(mini)show()
+        if(mini)show()
         else if(title)back()
       } else if(e.code==='Space'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey &&
         !title && !(e.target as Element)?.closest('input,button,a,textarea,summary')){e.preventDefault();play()}
@@ -229,7 +227,7 @@ export default function App() {
     window.addEventListener('keydown',shortcuts)
     return ()=>window.removeEventListener('keydown',shortcuts)
   })
-  const capsuleProps={data,now,editing:!!draft,pause:play,open:show,hide:visibility,
+  const capsuleProps={data,now,editing:!!draft,pause:play,open:show,hide:visibility,save:()=>edit('save'),
     onMove:(p:{x:number,y:number})=>changePrefs({position:p})}
   return <div className={bridge?'stage native':'stage web'}>
     {!bridge&&<div className="landscape" aria-hidden="true"/>}
@@ -299,8 +297,7 @@ export default function App() {
     {mini&&<button className="dock" onClick={show}><Logo/>打开 Focus Timer</button>}
     {!bridge&&prefs.floating&&(pip?createPortal(<Capsule {...capsuleProps} inPip/>,pip.document.body):
       <Capsule {...capsuleProps} popOut={requestPip}/>)}
-    {!bridge&&!mini&&<nav aria-label="项目链接" className={'site-links '+(menu?'shown':'')}>
-      <button className="icon" aria-label="项目链接" aria-expanded={menu} onClick={()=>openMenu(!menu)}><Menu/></button>
+    {!bridge&&!mini&&<nav aria-label="项目链接" className="site-links">
       <a href={windowsURL} target="_blank" rel="noreferrer"><Download/>Windows 版</a>
       <a href={repoURL} target="_blank" rel="noreferrer">GitHub <ExternalLink/></a>
     </nav>}

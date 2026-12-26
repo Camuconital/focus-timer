@@ -5,12 +5,12 @@ import { palettes } from './platform.ts'
 
 type Props = {
   data: Model, now: number, editing: boolean, inPip?: boolean,
-  pause: () => void, hide: () => void, open: () => void,
+  pause: () => void, hide: () => void, open: () => void, save: () => void,
   onMove: (pos: Position) => void, popOut?: () => void,
 }
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
-export function Capsule({ data, now, editing, inPip, pause, hide, open, onMove, popOut }: Props) {
+export function Capsule({ data, now, editing, inPip, pause, hide, open, save, onMove, popOut }: Props) {
   const { clock, prefs } = data
   const t = readTimer(clock,now)
   const [expanded,setExpanded] = useState(false)
@@ -51,6 +51,8 @@ export function Capsule({ data, now, editing, inPip, pause, hide, open, onMove, 
   const x=12+pos.x*maxX, y=12+pos.y*maxY
   const popWidth=Math.min(253,bounds.w-20)
   const shift=Math.max(10-x, Math.min(bounds.w-x-popWidth-10, bounds.button-popWidth))
+  const above=y>(bounds.h-bounds.height)/2
+  const available=above?y:bounds.h-y-bounds.height
   function down(e: ReactPointerEvent<HTMLButtonElement>) {
     if(inPip||e.button!==0||!e.isPrimary)return
     start.current={id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-x,dy:e.clientY-y}
@@ -109,11 +111,13 @@ export function Capsule({ data, now, editing, inPip, pause, hide, open, onMove, 
       </button>
     </div>
     {inPip ? <><div className="pip-summary"><span>{clock.topic}</span> · {status}</div>{actions}</> :
-      opened && !moving && <div className={'caps-wrap '+(y>bounds.h/2?'up':'')} style={{left:shift,width:popWidth}}>
-        <div className="caps-detail">
+      opened && !moving && <div className={'caps-wrap '+(above?'up':'')} style={{left:shift,width:popWidth}}>
+        <div className="caps-detail" style={{maxHeight:Math.max(65,available-19)}}>
           <div className="caps-topic"><b>{clock.topic}</b><span>{status}</span></div>
           <div className="caps-row"><span>本轮已用</span>{digital(t.elapsed)}</div>
           <div className="caps-row"><span>待记录</span>{digital(t.pending)}</div>
+          <button className="caps-log" disabled={!t.pending||editing}
+            onClick={()=>{setExpanded(false);setPinned(false);save()}}>记入今天</button>
           {actions}
           {popOut&&<button className="caps-pip" onClick={popOut}><PictureInPicture2/>跨应用置顶</button>}
         </div>
