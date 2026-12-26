@@ -168,6 +168,7 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
 .floating{z-index:4;position:fixed;color:var(--on-pill);user-select:none;max-width:calc(100vw - 16px)}
 .capsule{display:flex;align-items:center;min-height:54px;padding:6px 9px 6px 13px;gap:10px;background:var(--pill);border-radius:32px;box-shadow:0 10px 25px -6px #10203966,inset 0 1px 1px #ffffff33,0 0 0 1px #ffffff2b}
 .drag-time{gap:9px;cursor:grab;min-height:42px;touch-action:none;letter-spacing:-.02em;font-size:22px;font-weight:550}
+.drag-time span{min-width:8ch;text-align:center}
 .drag-time:active:not(:disabled){cursor:grabbing;transform:none}
 .progress-ring{width:28px;height:28px;stroke:currentColor;stroke-width:2.7;fill:none;stroke-linecap:round}
 .caps-run,.caps-actions button{background:color-mix(in srgb,var(--on-pill) 13%,transparent);border-radius:30px}

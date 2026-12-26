@@ -53,6 +53,7 @@ namespace FocusTimer
         readonly Forms.ToolStripMenuItem toggle, floating, mute;
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         readonly DispatcherTimer quitTimeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        readonly DispatcherTimer reminder = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         Snapshot state;
         bool exiting, quitting, finished, disposed, gaveTrayHint;
         int lastSecond = -1;
@@ -95,6 +96,9 @@ namespace FocusTimer
             tray.MouseClick += (s,e) => { if (e.Button == Forms.MouseButtons.Left) Restore(); };
             tick.Tick += (s,e) => PaintClock();
             quitTimeout.Tick += (s,e) => Exit();
+            reminder.Tick += (s,e) => EndReminder();
+            Activated += (s,e) => EndReminder();
+            StateChanged += (s,e) => { if (WindowState == WindowState.Minimized) EndReminder(); };
         }
 
         async Task StartBrowser()
@@ -145,6 +149,7 @@ namespace FocusTimer
                         msg.elapsedMs > msg.seconds * 1000L || msg.settled < 0 ||
                         msg.settled > msg.elapsedMs / 1000 || msg.palette < 0 || msg.palette > 4 ||
                         string.IsNullOrEmpty(msg.topic) || msg.topic.Length > 32) return;
+                    if (state != null && state.editing && !msg.editing) EndReminder();
                     if (state == null || state.since != msg.since || state.seconds != msg.seconds)
                         finished = false;
                     state = msg;
@@ -162,7 +167,7 @@ namespace FocusTimer
                 case "minimize": WindowState = WindowState.Minimized; break;
                 case "tray": ToTray(); break;
                 case "restore": Restore(); break;
-                case "attention": Restore(); break;
+                case "attention": ShowReminder(); break;
                 case "size": Fit(msg.height); break;
                 case "sound": if(state != null && !state.muted) SystemSounds.Asterisk.Play(); break;
                 case "exit-request": RequestExit(); break;
@@ -225,7 +230,7 @@ namespace FocusTimer
             if (!finished && state.since.HasValue && elapsed>=state.seconds)
             {
                 finished = true;
-                Restore();
+                ShowReminder();
                 Send("deadline");
             }
         }
@@ -241,18 +246,40 @@ namespace FocusTimer
         }
         void ToTray()
         {
+            EndReminder();
             Hide();
             // A Windows notification can itself make a sound.
             if (gaveTrayHint || tray==null || state == null || state.muted) return;
             gaveTrayHint=true;
             tray.ShowBalloonTip(2200, "Focus Timer", "已收起到托盘。点击托盘图标随时打开。", Forms.ToolTipIcon.Info);
         }
-        internal void Restore()
+        void Reveal()
         {
-            if (exiting) return;
             if (!IsVisible) Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             KeepInView();
+        }
+        // A countdown may expire while someone is typing in another application.
+        // Show the confirmation briefly on top without requesting keyboard focus.
+        void ShowReminder()
+        {
+            if (exiting || quitting || reminder.IsEnabled) return;
+            ShowActivated = false;
+            try { Reveal(); } finally { ShowActivated = true; }
+            if (IsActive) return;
+            Topmost = true;
+            reminder.Start();
+        }
+        void EndReminder()
+        {
+            reminder.Stop();
+            if (Topmost) Topmost = false;
+        }
+        internal void Restore()
+        {
+            if (exiting) return;
+            EndReminder();
+            Reveal();
             Activate();
         }
         void RequestExit()
@@ -274,7 +301,7 @@ namespace FocusTimer
         {
             if (disposed) return;
             exiting=true; disposed=true;
-            quitTimeout.Stop(); tick.Stop();
+            quitTimeout.Stop(); tick.Stop(); reminder.Stop();
             tray.Visible=false;
             tray.ContextMenuStrip.Dispose(); tray.Icon.Dispose(); tray.Dispose();
             capsule.Cleanup();

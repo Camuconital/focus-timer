@@ -74,6 +74,21 @@ test('expiry stays at zero with no automatic entry, even after a long sleep', ()
   assert.equal(resume(stopped,now+21*HOUR).since,null)
   assert.equal(readTimer(d.clock,now-60_000).elapsed,0)
 })
+test('a hidden or muted timer preserves its unfinished segment until explicit confirmation', () => {
+  const data = settle(begin(),'科研',3600,now+HOUR,'first-hour')
+  data.prefs.floating = false
+  data.prefs.muted = true
+  data.clock = resume(data.clock,now+2*HOUR)
+  const deadline = now+4*HOUR
+  assert.equal(readTimer(data.clock,deadline-1).remaining,1)
+  const ended = pause(data.clock,deadline)
+  const reopened = decodeModel(JSON.stringify({...data,clock:ended}))
+  assert.equal(summary(reopened.entries,'day',0,deadline).sum,3600)
+  assert.equal(readTimer(reopened.clock,deadline+HOUR).pending,7200)
+  const saved = settle(reopened,'数学',7200,deadline+HOUR,'rest')
+  assert.equal(summary(saved.entries,'day',0,deadline).sum,10800)
+  assert.equal(readTimer(saved.clock,deadline+HOUR).pending,0)
+})
 test('reject zero, overlong, fractional and non-finite values', () => {
   for (const n of [0,-1,0.2,NaN,Number.POSITIVE_INFINITY,MAX_SECONDS+1]) {
     assert.throws(()=>createTimer('研究',n))

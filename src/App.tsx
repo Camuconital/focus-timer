@@ -99,7 +99,7 @@ export default function App() {
     }
     setDraft(null);setScreen('timer')
   }
-  function edit(action:'new'|'save'|'discard', resumePrevious?:boolean){
+  function edit(action:'new'|'save'|'discard', resumePrevious?:boolean, alarm=false){
     const model=current.current, n=Date.now()
     const wasRunning=resumePrevious??readTimer(model.clock,n).active
     const stopped=pause(model.clock,n)
@@ -107,7 +107,10 @@ export default function App() {
     const saving=action!=='discard' && pending>0
     if(action==='save'&&!saving){tell('尚无待记录的时间');return}
     if(stopped!==model.clock&&!commit({...model,clock:stopped}))return
-    show()
+    if (alarm && bridge) {
+      setScreen('timer')
+      post('attention')
+    } else show()
     setDraft({kind:saving?'save':'new',available:pending,finished:done,
       resume:wasRunning,newAfter:saving&&action==='new',
       proposed:saving?pending:ready?stopped.seconds:3600,id:newId()})
@@ -197,8 +200,7 @@ export default function App() {
     const ended=pause(model.clock,Date.now())
     if(!commit({...model,clock:ended}))return
     if(!model.prefs.muted)alertSound()
-    if(bridge)post('attention')
-    edit('save',false)
+    edit('save',false,true)
   },[time.done,clock.since])
   useEffect(()=>{
     document.title=bridge?'Focus Timer':(time.ready?'':time.done?'时间到 · ':digital(time.remaining)+' · ')+'Focus Timer'

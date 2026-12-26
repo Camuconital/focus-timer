@@ -104,7 +104,7 @@ export function Capsule({ data, now, editing, inPip, pause, hide, open, save, on
             strokeDasharray={t.fraction*100+' 100'} transform="rotate(-90 15 15)"/>}
           <circle cx="15" cy="15" r="2.1" stroke="none" fill="currentColor"/>
         </svg>
-        <span>{digital(t.remaining)}</span>
+        <span>{t.done&&t.pending?'时间到':digital(t.remaining)}</span>
       </button>
       <button className="caps-run" aria-label={playLabel} onClick={pause}>
         <Symbol fill={editing||t.done?'none':'currentColor'}/>

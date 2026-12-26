@@ -228,7 +228,8 @@ namespace FocusTimer
 
         internal void PaintClock(Snapshot state,int seconds)
         {
-            remaining.Text=Snapshot.Digits(state.seconds-seconds);
+            remaining.Text=seconds>=state.seconds && state.settled<seconds
+                ? "时间到" : Snapshot.Digits(state.seconds-seconds);
             elapsed.Text=Snapshot.Digits(seconds);
             int pending=Math.Max(0,seconds-state.settled);
             fresh.Text=Snapshot.Digits(pending);
