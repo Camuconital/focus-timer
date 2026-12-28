@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="134" height="42" viewBox="0 0 134 42" role="img" aria-label="打开网页版">
+  <rect width="134" height="42" rx="21" fill="#1765d4"/>
+  <g fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="25" cy="21" r="8.5"/>
+    <ellipse cx="25" cy="21" rx="3.6" ry="8.5"/>
+    <path d="M16.6 21h16.8"/>
+  </g>
+  <text x="78" y="26" fill="white" text-anchor="middle"
+    font-family="Segoe UI,PingFang SC,Microsoft YaHei,sans-serif" font-size="15" font-weight="600">打开网页版</text>
+</svg>
