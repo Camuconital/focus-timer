@@ -6,7 +6,7 @@ import {
   Hourglass, Play, Plus, RotateCcw, Settings2, Settings as Cog, Timer, Undo2, Volume2, VolumeX, X,
 } from 'lucide-react'
 import {
-  createTimer, digital, duration, localDay, pause, readTimer, resetStopwatch, resume,
+  addManualEntry, createTimer, digital, duration, localDay, pause, readTimer, resetStopwatch, resume,
   settle, summary, switchMode, toggleTimer, undoReset, type ClockMode, type Model, type Preferences,
 } from './engine.ts'
 import {
@@ -43,7 +43,8 @@ export default function App() {
   const display=digital(time.display)
   const day=localDay(new Date(now))
   const today=useMemo(()=>summary(entries,'day',0,now).sum,[entries,day])
-  const title=draft ? draft.kind==='topic'?'学习内容':draft.kind==='new'?'新计时':draft.finished?'计时结束':'记入今天'
+  const manual=draft?.kind==='manual'
+  const title=draft ? manual?'补记时长':draft.kind==='topic'?'学习内容':draft.kind==='new'?'新计时':draft.finished?'计时结束':'记入今天'
     : screen==='settings'?'设置':screen==='stats'?'学习统计':''
   const requestPip=supportsPip && !pip ? popOut : undefined
 
@@ -59,7 +60,7 @@ export default function App() {
   },[])
   const replaceFromTab=useCallback((model:Model)=>{
     sync(model)
-    setDraft(null)
+    setDraft(open=>open?.kind==='manual'?open:null)
     if(!model.prefs.floating)setPip(w=>{w?.close();return null})
   },[sync])
   const commit=useCallback((model:Model)=>{
@@ -95,7 +96,17 @@ export default function App() {
     else if(pip){window.focus();pip.close();setPip(null)}
   }
   function minimize(){if(bridge)post('minimize');else setMini(true)}
+  function openManual(){
+    setDraft({kind:'manual',available:0,finished:false,resume:false,newAfter:false,proposed:1800,id:newId()})
+  }
+  function closeManual(){
+    const t=readTimer(current.current.clock,Date.now())
+    // If the countdown rang during editing, confirm it after the manual entry.
+    if(draft?.finished&&t.done&&t.pending)edit('save',false)
+    else setDraft(null)
+  }
   function back(){
+    if(manual){closeManual();return}
     if(draft?.resume){
       const model=current.current
       commit({...model,clock:resume(model.clock,Date.now())})
@@ -123,11 +134,12 @@ export default function App() {
     const model=current.current, n=Date.now()
     if(draft.kind==='topic'){
       if(commit({...model,clock:{...model.clock,topic}}))setDraft(null)
-    }else if(draft.kind==='save'){
+    }else if(draft.kind==='save'||draft.kind==='manual'){
       try {
-        const next=settle(model,topic,seconds,n,draft.id)
+        const next=manual?addManualEntry(model,topic,seconds,n,draft.id):settle(model,topic,seconds,n,draft.id)
         if(!commit(next))return
-        setDraft(null)
+        if(manual)closeManual()
+        else setDraft(null)
         tell(topic+' · '+duration(seconds,true)+' 已记入今天')
         if(draft.newAfter)edit('new',false)
       } catch(e){tell(e instanceof Error?e.message:'本段未保存，请重试')}
@@ -226,6 +238,12 @@ export default function App() {
     const ended=pause(model.clock,Date.now())
     if(!commit({...model,clock:ended}))return
     if(!model.prefs.muted)alertSound()
+    if(draft?.kind==='manual'){
+      setDraft({...draft,finished:true})
+      setMini(false)
+      if(bridge)post('attention')
+      return
+    }
     edit('save',false,true)
   },[time.done,clock.since])
   useEffect(()=>{
@@ -263,7 +281,7 @@ export default function App() {
       <header className="bar" onMouseDown={e=>{
         if(bridge&&e.button===0&&!(e.target as Element).closest('button'))post('drag')
       }}>
-        {title?<button className="return" aria-label="返回计时器" onClick={back}><ChevronLeft/>{title}</button>:
+        {title?<button className="return" aria-label={manual&&screen==='stats'?'返回学习统计':'返回计时器'} onClick={back}><ChevronLeft/>{title}</button>:
           <div className="brand"><Logo/>Focus Timer</div>}
         <div className="tools">
           <button className="icon" title={prefs.muted?'取消静音':'开启静音'} aria-label={prefs.muted?'取消静音':'开启静音'}
@@ -277,7 +295,7 @@ export default function App() {
       </header>
       {storageWarning&&<div role="alert" className="warning">本地存储不可用，本次修改可能丢失。请先在设置中导出记录。</div>}
       <main className="pages" key={title}>
-        {draft ? <Editor key={draft.id} data={data} draft={draft} onCancel={back}
+        {draft ? <Editor key={draft.id} data={data} draft={draft} today={today} onCancel={back}
           onDiscard={()=>edit('discard',draft.resume)} onSubmit={submit}/> :
         screen==='settings'?<Settings data={data} preferences={changePrefs} mute={()=>void mute()} finish={back}
           popOut={requestPip} tell={tell} restore={rows=>{if(commit({...current.current,entries:rows}))tell('已合并学习记录')}}/>:
@@ -329,9 +347,13 @@ export default function App() {
         </section>}
       </main>
       <footer className="bottom-bar">
-        {!draft?<button className="today" onClick={()=>setScreen(screen==='stats'?'timer':'stats')} title="查看日、周、月统计">
+        {!draft?<><button className="today" onClick={()=>setScreen(screen==='stats'?'timer':'stats')} title="查看日、周、月统计">
           <ChartNoAxesColumn/><span>今日已记</span><b>{today?duration(today,true):'0 分钟'}</b>
-          <strong>{digital(today)}</strong><ChevronRight/></button>:
+          <strong>{digital(today)}</strong><ChevronRight/></button>
+          {screen!=='settings'&&<button className="manual-add" aria-label="补记时长" title="补记今天的学习时长" onClick={openManual}>
+            <Plus/><span>补记<span className="manual-suffix">时长</span></span>
+          </button>}</>:
+          manual?<span className="rest-hint">{time.active?(watch?'秒表运行中 · ':'倒计时继续 · ')+display:'计入今天的学习统计'}</span>:
           <span className="rest-hint">{watch?'秒表 '+display:draft.kind==='save'?'剩余 '+display:'自定义时长'}</span>}
         <Switch text="悬浮窗" checked={prefs.floating} toggle={visibility}/>
       </footer>

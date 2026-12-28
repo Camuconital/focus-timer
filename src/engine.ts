@@ -18,6 +18,7 @@ export type Entry = {
   seconds: number
   savedAt: number
   day: string
+  manual?: boolean
 }
 
 export type Position = { x: number, y: number }
@@ -135,24 +136,34 @@ export function undoReset(model: Model): Model {
   return { ...model, clock: model.beforeReset, beforeReset: null }
 }
 
+function appendEntry(model: Model, title: string, seconds: number, now: number, id: string, manual = false): Model {
+  if (!title) throw new Error('请填写学习内容')
+  if (!id || id.length > 100 || !isTime(now)) throw new Error('学习记录信息无效')
+  if (model.entries.some(row => row.id === id)) throw new Error('该记录已经保存')
+  const entry: Entry = { id, topic: title, seconds, savedAt: now, day: localDay(new Date(now)) }
+  if (manual) entry.manual = true
+  return { ...model, entries: [...model.entries, entry] }
+}
+
+/** A missed session is independent of both clocks, including their pending segments. */
+export function addManualEntry(model: Model, topic: string, seconds: number, now: number, id: string): Model {
+  if (!validDuration(seconds)) throw new Error('补记时长应在 1 秒到 99 小时 59 分 59 秒之间')
+  return appendEntry(model, cleanTopic(topic), seconds, now, id, true)
+}
+
 export function settle(
   model: Model, topic: string, seconds: number, now: number, id: string,
 ): Model {
   const clock = pause(model.clock, now)
   const { pending, elapsed } = readTimer(clock, now)
   const title = cleanTopic(topic)
-  if (!title) throw new Error('请填写学习内容')
   if (!validEntry(seconds) || seconds > pending) {
     throw new Error(pending ? '本段最多可记录 ' + duration(pending, true) : '没有待记录的时间')
   }
-  if (model.entries.some(row => row.id === id)) throw new Error('该记录已经保存')
   // Settle the full segment even if the user deducted a break. This also
   // leaves sub-second remainders for the following segment.
-  return {
-    ...model,
-    clock: { ...clock, topic: title, settled: elapsed },
-    entries: [...model.entries, { id, topic: title, seconds, savedAt: now, day: localDay(new Date(now)) }],
-  }
+  const next = appendEntry(model, title, seconds, now, id)
+  return { ...next, clock: { ...clock, topic: title, settled: elapsed } }
 }
 
 export type Period = 'day' | 'week' | 'month'
@@ -206,15 +217,16 @@ export function parseEntries(input: unknown): Entry[] {
   const seen = new Set<string>()
   return input.map(entry => {
     if (!entry || typeof entry !== 'object') throw new Error('缺少记录')
-    const { id, topic, seconds, savedAt, day } = entry
+    const { id, topic, seconds, savedAt, day, manual } = entry
     if (typeof id !== 'string' || !id || id.length > 100 || seen.has(id) ||
+        (manual !== undefined && typeof manual !== 'boolean') ||
         typeof topic !== 'string' || !topic.trim() || topic.length > MAX_TOPIC ||
         !validEntry(seconds) || !isTime(savedAt) || typeof day !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}$/.test(day) || localDay(new Date(day + 'T12:00:00')) !== day) {
       throw new Error('有记录不完整、重复或日期无效')
     }
     seen.add(id)
-    return { id, topic, seconds, savedAt, day }
+    return { id, topic, seconds, savedAt, day, ...(manual ? { manual: true } : {}) }
   })
 }
 

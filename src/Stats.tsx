@@ -34,7 +34,8 @@ export function Stats({entries, now, remove}: {entries: Entry[], now:number, rem
         <li key={name}><i style={{backgroundColor:colors[i%colors.length]}}/><span>{name}</span><strong>{duration(s,true)}</strong></li>)}</ul>
       <details className="history"><summary>学习记录 · {rows.length} 条 <ChevronDown/></summary>
         {rows.slice(0,limit).map(row=><div className="history-row" key={row.id}>
-          <div><b>{row.topic}</b><small>{row.day.slice(5).replace('-','/')} {new Date(row.savedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</small></div>
+          <div><b>{row.topic}</b>{row.manual&&<span className="manual-tag">补记</span>}
+            <small>{row.day.slice(5).replace('-','/')} {new Date(row.savedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</small></div>
           {deleting===row.id ? <><button className="small" onClick={()=>setDeleting(null)}>取消</button>
             <button className="small danger" onClick={()=>{remove(row.id);setDeleting(null)}}>确认删除</button></>
             : <><span>{duration(row.seconds,true)}</span>

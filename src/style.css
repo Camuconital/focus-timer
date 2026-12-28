@@ -94,13 +94,26 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
 .link svg,.quit-link svg,.finish-hint svg,.small svg{width:16px;height:16px}
 .quit-link,.finish-hint{color:var(--muted);justify-content:center}
 .quit-link{display:flex;margin-inline:auto}
-.bottom-bar{padding:9px 24px;gap:8px;flex-wrap:wrap;min-height:59px;border-top:1px solid var(--line);background:var(--inset);font-size:13px;color:var(--muted)}
+.bottom-bar{container:summary-bar / inline-size;padding:9px 24px;gap:8px;flex-wrap:wrap;min-height:59px;border-top:1px solid var(--line);background:var(--inset);font-size:13px;color:var(--muted)}
 .today{gap:6px;min-height:35px;flex-wrap:wrap}
 .today svg{width:17px;height:17px;stroke-width:2.5;color:var(--blue)}
 .today svg:last-child{width:13px;color:var(--muted)}
 .today b,.today strong{color:var(--ink);white-space:nowrap}
 .today strong{display:none}
 .today:hover b,.today:hover strong{color:var(--blue)}
+.manual-add,.manual-tag{color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,transparent);border-radius:18px}
+.manual-add{min-height:33px;padding:5px 11px;gap:3px;white-space:nowrap;font-weight:600}
+.manual-add svg{width:16px;height:16px}
+.manual-add:hover{background:color-mix(in srgb,var(--blue) 16%,transparent)}
+.manual-tag{font-size:11px;margin-left:7px;padding:2px 7px;white-space:nowrap}
+@container summary-bar (max-width:430px){
+  .today b{display:none}
+  .today strong{display:inline}
+}
+@container summary-bar (max-width:370px){
+  .manual-add{padding-inline:7px}
+  .manual-suffix{display:none}
+}
 .switch-label{gap:9px;min-height:34px;white-space:nowrap;justify-content:space-between}
 .bottom-bar .switch-label{margin-left:auto}
 .switch-label input{position:relative;appearance:none;display:inline-block;flex:none;margin:0;border:0;width:40px;height:24px;border-radius:14px;background:light-dark(#b7c1cf,#606c80);cursor:pointer;transition:background .18s}
@@ -161,6 +174,10 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
 .presets{justify-content:space-between;width:100%}
 .presets button{flex:1;white-space:nowrap;min-width:min-content}
 .editor .presets{margin-top:12px}
+.manual-total{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px;background:var(--inset);padding:12px 15px;border-radius:14px;color:var(--muted);font-size:12px}
+.manual-total b{display:block;margin-top:2px;color:var(--ink);font-size:15px;overflow-wrap:anywhere}
+.manual-total span:last-child{text-align:right}
+.manual-total span:last-child b{color:var(--blue)}
 .time-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .time-fields label{display:flex;align-items:center;gap:4px;padding:6px 11px;color:var(--muted);font-size:13px;min-width:0}
 .editor .time-fields input[type=text]{border:0;background:transparent;padding:2px;color:var(--ink);font-size:18px;font-weight:600;text-align:center}
@@ -235,8 +252,8 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
   .primary,.secondary{font-size:14px;padding:8px;gap:5px}
   .bottom-bar{padding:8px 12px;font-size:12px}
   .today,.switch-label{gap:4px}
-  .today b{display:none}
-  .today strong{display:inline}
+  .manual-total{padding:10px;gap:5px}
+  .manual-total b{font-size:13px}
   .tools{gap:1px}
   .time-fields label{padding-inline:7px}
   .swatches{gap:7px}
@@ -245,9 +262,12 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.65}
   .caption b{margin-left:1px}
   .caption{font-size:11px}
 }
-@media(max-width:355px){.presets button:nth-child(2){display:none}}
+@media(max-width:355px){
+  .presets:not(.manual-presets) button:nth-child(2),.manual-presets button:last-child,.today svg:last-child{display:none}
+  .bottom-bar{gap:4px;padding-inline:9px}
+}
 @media(pointer:coarse){
   .icon,.caps-run,.swatches button{width:44px;height:44px}
-  .chips button,.caps-actions button,.segments button,.today,.switch-label,.skip,.link,.drag-time,.return,.small,.history summary{min-height:44px}
+  .chips button,.caps-actions button,.segments button,.today,.manual-add,.switch-label,.skip,.link,.drag-time,.return,.small,.history summary{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){*,*::after{transition:none!important}}
