@@ -19,28 +19,42 @@ namespace FocusTimer
     internal sealed class Snapshot
     {
         public string kind {get; set;}
+        public string mode {get; set;}
         public string topic {get; set;}
         public string content {get; set;}
         public int seconds {get; set;}
-        public int settled {get; set;}
+        public long settled {get; set;}
         public long elapsedMs {get; set;}
         public long? since {get; set;}
         public bool muted {get; set;}
         public bool floating {get; set;}
         public int palette {get; set;}
         public bool editing {get; set;}
+        public bool canUndoReset {get; set;}
         public double height {get; set;}
 
-        public int Elapsed(long now)
+        public bool IsStopwatch => mode == "stopwatch";
+        public bool CanReset => IsStopwatch && !editing && (since.HasValue || elapsedMs > 0 || canUndoReset);
+        public bool ValidClock()
+        {
+            if (IsStopwatch ? seconds != 0 :
+                mode != "countdown" || seconds < 1 || seconds > 359999 || elapsedMs > seconds * 1000L) return false;
+            return elapsedMs >= 0 && elapsedMs <= 9007199254740991L && settled >= 0 && settled <= elapsedMs / 1000 &&
+                (!since.HasValue || (since.Value >= 0 && since.Value < 8640000000000000L)) &&
+                (!canUndoReset || (IsStopwatch && !since.HasValue && elapsedMs == 0));
+        }
+        public long Elapsed(long now)
         {
             long ms = elapsedMs + (since.HasValue ? Math.Max(0L,now - since.Value) : 0);
-            return (int)Math.Min(seconds, ms / 1000L);
+            return IsStopwatch ? Math.Min(9007199254740991L, ms) / 1000L : Math.Min(seconds, ms / 1000L);
         }
-        public string Action(int elapsed) => editing ? "返回编辑" : elapsed >= seconds ? "新一轮" :
+        public bool Finished(long elapsed) => !IsStopwatch && elapsed >= seconds;
+        public string Display(long elapsed) => Digits(IsStopwatch ? elapsed : seconds - elapsed);
+        public string Action(long elapsed) => editing ? "返回编辑" : Finished(elapsed) ? "新一轮" :
             since.HasValue ? "暂停" : elapsedMs > 0 ? "继续" : "开始";
-        public string Status(int elapsed) => elapsed >= seconds ? "已到点" : since.HasValue ? "专注中" :
+        public string Status(long elapsed) => Finished(elapsed) ? "已到点" : since.HasValue ? "专注中" :
             elapsedMs > 0 ? "已暂停" : "待开始";
-        public static string Digits(int s) => string.Format("{0:00}:{1:00}:{2:00}",s/3600,s/60%60,s%60);
+        public static string Digits(long s) => string.Format("{0:00}:{1:00}:{2:00}",s/3600,s/60%60,s%60);
     }
 
     internal sealed class MainWindow : Window
@@ -50,13 +64,13 @@ namespace FocusTimer
         readonly JavaScriptSerializer parser = new JavaScriptSerializer { MaxJsonLength = 12 * 1024 * 1024 };
         readonly Capsule capsule;
         readonly Forms.NotifyIcon tray;
-        readonly Forms.ToolStripMenuItem toggle, floating, mute;
+        readonly Forms.ToolStripMenuItem toggle, reset, floating, mute;
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         readonly DispatcherTimer quitTimeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         readonly DispatcherTimer reminder = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         Snapshot state;
         bool exiting, quitting, finished, disposed, gaveTrayHint;
-        int lastSecond = -1;
+        long lastSecond = -1;
         IntPtr Handle => new WindowInteropHelper(this).Handle;
 
         internal MainWindow(bool testing)
@@ -83,9 +97,11 @@ namespace FocusTimer
             menu.Items.Add("打开 Focus Timer", null, (s,e) => Restore());
             menu.Items.Add(new Forms.ToolStripSeparator());
             toggle = new Forms.ToolStripMenuItem("开始",null,(s,e)=>DispatchAction("toggle"));
+            reset = new Forms.ToolStripMenuItem("重置秒表",null,(s,e)=>DispatchAction(
+                state?.canUndoReset == true ? "undo-reset" : "reset")) { Visible = false };
             floating = new Forms.ToolStripMenuItem("隐藏悬浮窗",null,(s,e)=>DispatchAction("visibility"));
             mute = new Forms.ToolStripMenuItem("取消静音",null,(s,e)=>DispatchAction("mute"));
-            menu.Items.Add(toggle); menu.Items.Add(floating); menu.Items.Add(mute);
+            menu.Items.Add(toggle); menu.Items.Add(reset); menu.Items.Add(floating); menu.Items.Add(mute);
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出 Focus Timer",null,(s,e)=>RequestExit());
             tray = new Forms.NotifyIcon
@@ -145,9 +161,7 @@ namespace FocusTimer
             switch(msg.kind)
             {
                 case "sync":
-                    if (msg.seconds < 1 || msg.seconds > 359999 || msg.elapsedMs < 0 ||
-                        msg.elapsedMs > msg.seconds * 1000L || msg.settled < 0 ||
-                        msg.settled > msg.elapsedMs / 1000 || msg.palette < 0 || msg.palette > 4 ||
+                    if (!msg.ValidClock() || msg.palette < 0 || msg.palette > 4 ||
                         string.IsNullOrEmpty(msg.topic) || msg.topic.Length > 32) return;
                     if (state != null && state.editing && !msg.editing) EndReminder();
                     if (state == null || state.since != msg.since || state.seconds != msg.seconds)
@@ -155,6 +169,9 @@ namespace FocusTimer
                     state = msg;
                     lastSecond = -1;
                     capsule.Apply(state);
+                    reset.Visible = msg.IsStopwatch;
+                    reset.Enabled = msg.CanReset;
+                    reset.Text = msg.canUndoReset ? "撤销重置" : "重置秒表";
                     floating.Text = msg.floating ? "隐藏悬浮窗" : "显示悬浮窗";
                     mute.Text = msg.muted ? "取消静音" : "开启静音";
                     PaintClock();
@@ -167,9 +184,9 @@ namespace FocusTimer
                 case "minimize": WindowState = WindowState.Minimized; break;
                 case "tray": ToTray(); break;
                 case "restore": Restore(); break;
-                case "attention": ShowReminder(); break;
+                case "attention": if(state?.IsStopwatch != true) ShowReminder(); break;
                 case "size": Fit(msg.height); break;
-                case "sound": if(state != null && !state.muted) SystemSounds.Asterisk.Play(); break;
+                case "sound": if(state != null && !state.IsStopwatch && !state.muted) SystemSounds.Asterisk.Play(); break;
                 case "exit-request": RequestExit(); break;
                 case "exit-ready": if(quitting) Exit(); break;
                 case "export":
@@ -219,15 +236,14 @@ namespace FocusTimer
         void PaintClock()
         {
             if (state == null || exiting) return;
-            int elapsed=state.Elapsed(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            long elapsed=state.Elapsed(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (elapsed == lastSecond) return;
             lastSecond=elapsed;
-            string display=Snapshot.Digits(state.seconds-elapsed);
-            tray.Text="Focus Timer · " + display + " · " + state.Status(elapsed);
+            tray.Text="Focus Timer · " + (state.IsStopwatch ? "秒表 " : "") + state.Display(elapsed) + " · " + state.Status(elapsed);
             toggle.Text=state.Action(elapsed);
             capsule.PaintClock(state,elapsed);
             // The native timer can wake the WebView even when the window is hidden.
-            if (!finished && state.since.HasValue && elapsed>=state.seconds)
+            if (!finished && state.since.HasValue && state.Finished(elapsed))
             {
                 finished = true;
                 ShowReminder();

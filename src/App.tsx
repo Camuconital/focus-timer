@@ -3,11 +3,11 @@ import { createPortal } from 'react-dom'
 import {
   AlarmClockCheck, ChartNoAxesColumn, ChevronLeft, ChevronRight, Clock3,
   Download, ExternalLink, Minus, NotebookPen, Pause, Pencil, PictureInPicture2,
-  Play, Plus, Settings2, Settings as Cog, Volume2, VolumeX, X,
+  Hourglass, Play, Plus, RotateCcw, Settings2, Settings as Cog, Timer, Undo2, Volume2, VolumeX, X,
 } from 'lucide-react'
 import {
-  createTimer, digital, duration, localDay, pause, readTimer, resume,
-  settle, summary, type Model, type Preferences,
+  createTimer, digital, duration, localDay, pause, readTimer, resetStopwatch, resume,
+  settle, summary, switchMode, toggleTimer, undoReset, type ClockMode, type Model, type Preferences,
 } from './engine.ts'
 import {
   alertSound, bridge, enableAudio, listenStorage, loadLocal, persist,
@@ -38,9 +38,12 @@ export default function App() {
   const handlingEnd=useRef(false)
   const {clock,prefs,entries}=data
   const time=readTimer(clock,now)
+  const watch=clock.mode==='stopwatch'
+  const undo=watch ? data.beforeReset : null
+  const display=digital(time.display)
   const day=localDay(new Date(now))
   const today=useMemo(()=>summary(entries,'day',0,now).sum,[entries,day])
-  const title=draft ? draft.kind==='new'?'新计时':draft.finished?'计时结束':'记入今天'
+  const title=draft ? draft.kind==='topic'?'学习内容':draft.kind==='new'?'新计时':draft.finished?'计时结束':'记入今天'
     : screen==='settings'?'设置':screen==='stats'?'学习统计':''
   const requestPip=supportsPip && !pip ? popOut : undefined
 
@@ -99,7 +102,7 @@ export default function App() {
     }
     setDraft(null);setScreen('timer')
   }
-  function edit(action:'new'|'save'|'discard', resumePrevious?:boolean, alarm=false){
+  function edit(action:'new'|'save'|'discard'|'topic', resumePrevious?:boolean, alarm=false){
     const model=current.current, n=Date.now()
     const wasRunning=resumePrevious??readTimer(model.clock,n).active
     const stopped=pause(model.clock,n)
@@ -111,14 +114,16 @@ export default function App() {
       setScreen('timer')
       post('attention')
     } else show()
-    setDraft({kind:saving?'save':'new',available:pending,finished:done,
+    setDraft({kind:saving?'save':action==='topic'?'topic':'new',available:pending,finished:done,
       resume:wasRunning,newAfter:saving&&action==='new',
       proposed:saving?pending:ready?stopped.seconds:3600,id:newId()})
   }
   function submit(topic:string,seconds:number){
     if(!draft)return
     const model=current.current, n=Date.now()
-    if(draft.kind==='save'){
+    if(draft.kind==='topic'){
+      if(commit({...model,clock:{...model.clock,topic}}))setDraft(null)
+    }else if(draft.kind==='save'){
       try {
         const next=settle(model,topic,seconds,n,draft.id)
         if(!commit(next))return
@@ -135,8 +140,27 @@ export default function App() {
     if(draft){show();return}
     const model=current.current,n=Date.now(),t=readTimer(model.clock,n)
     if(t.done){edit('new',false);return}
-    if(!t.active&&!model.prefs.muted)void enableAudio()
-    commit({...model,clock:t.active?pause(model.clock,n):resume(model.clock,n)})
+    if(!t.active&&model.clock.mode==='countdown'&&!model.prefs.muted)void enableAudio()
+    commit(toggleTimer(model,n))
+  }
+  function chooseMode(mode:ClockMode){
+    const model=current.current,n=Date.now()
+    if(draft||model.clock.mode===mode)return
+    const previous=readTimer(model.clock,n)
+    if(!commit(switchMode(model,mode,n)))return
+    if(previous.active)tell((mode==='stopwatch'?'倒计时已暂停，剩余 ':'秒表已暂停，已用 ')+digital(previous.display))
+  }
+  function reset(){
+    if(draft)return
+    const model=current.current
+    const next=resetStopwatch(model,Date.now())
+    if(next!==model)commit(next)
+  }
+  function restoreReset(){
+    if(draft)return
+    const model=current.current
+    const next=undoReset(model)
+    if(next!==model)commit(next)
   }
   async function popOut(){
     if(!window.documentPictureInPicture||pip)return
@@ -159,6 +183,8 @@ export default function App() {
   handleNative.current=(action:string)=>{
     switch(action) {
       case 'toggle': play();break
+      case 'reset': reset();break
+      case 'undo-reset': restoreReset();break
       case 'visibility': visibility();break
       case 'mute': void mute();break
       case 'show': show();break
@@ -196,19 +222,19 @@ export default function App() {
     if(handlingEnd.current)return
     handlingEnd.current=true
     const model=current.current
-    if(model.clock.since===null)return
+    if(model.clock.since===null||!readTimer(model.clock,Date.now()).done)return
     const ended=pause(model.clock,Date.now())
     if(!commit({...model,clock:ended}))return
     if(!model.prefs.muted)alertSound()
     edit('save',false,true)
   },[time.done,clock.since])
   useEffect(()=>{
-    document.title=bridge?'Focus Timer':(time.ready?'':time.done?'时间到 · ':digital(time.remaining)+' · ')+'Focus Timer'
-  },[time.remaining,time.ready,time.done])
+    document.title=bridge?'Focus Timer':(watch?display+' · 秒表 · ':time.ready?'':time.done?'时间到 · ':display+' · ')+'Focus Timer'
+  },[display,watch,time.ready,time.done])
   useEffect(()=>{
     if(!bridge)return
-    post('sync',{...clock, ...prefs, editing:!!draft})
-  },[clock,prefs,draft])
+    post('sync',{...clock, ...prefs, editing:!!draft, canUndoReset:!!undo})
+  },[clock,prefs,draft,undo])
   useEffect(()=>{
     if(!bridge||!container.current)return
     const el=container.current
@@ -229,7 +255,7 @@ export default function App() {
     window.addEventListener('keydown',shortcuts)
     return ()=>window.removeEventListener('keydown',shortcuts)
   })
-  const capsuleProps={data,now,editing:!!draft,pause:play,open:show,hide:visibility,save:()=>edit('save'),
+  const capsuleProps={data,now,editing:!!draft,pause:play,open:show,hide:visibility,save:()=>edit('save'),reset,restoreReset,
     onMove:(p:{x:number,y:number})=>changePrefs({position:p})}
   return <div className={bridge?'stage native':'stage web'}>
     {!bridge&&<div className="landscape" aria-hidden="true"/>}
@@ -259,15 +285,28 @@ export default function App() {
           const model=current.current
           if(commit({...model,entries:model.entries.filter(e=>e.id!==id)}))tell('已删除记录')
         }}/>:
-        <section className={'timer-screen '+(time.ready?'ready':'')}>
+        <section className={'timer-screen '+(time.ready||watch?'ready':'')}>
+          <div className="segments modes" role="group" aria-label="计时模式">
+            <button aria-pressed={!watch} onClick={()=>chooseMode('countdown')}><Hourglass/>倒计时</button>
+            <button aria-pressed={watch} onClick={()=>chooseMode('stopwatch')}><Timer/>秒表</button>
+          </div>
           <div className={'state '+(time.active?'active':time.ready?'waiting':'paused')}>
             <i/>
-            {time.ready?<button aria-label="设置学习内容" className="subject-edit" onClick={()=>edit('new')}>{clock.topic}<Pencil/></button>:<b>{clock.topic}</b>}
+            {time.ready?<button aria-label="设置学习内容" className="subject-edit" onClick={()=>edit(watch?'topic':'new')}>{clock.topic}<Pencil/></button>:<b>{clock.topic}</b>}
             <span>·</span>
             <span>{time.done?'已到点':time.active?'专注中':time.ready?'准备开始':'已暂停'}</span>
           </div>
-          <div className="digits" role="timer" aria-label="剩余时间">{digital(time.remaining)}</div>
-          {time.ready?<Presets seconds={clock.seconds} change={seconds=>{
+          <div className="digits" role="timer" aria-label={watch?'已用时间':'剩余时间'}
+            style={display.length>8?{fontSize:Math.floor(172/(display.length-1))+'cqi'}:undefined}>{display}</div>
+          {watch?<div className="watch-detail">
+            {undo ? <>
+              <span>重置前 <b>{digital(Math.floor(undo.elapsedMs/1000))}</b></span>
+              <button className="link" onClick={restoreReset}><Undo2/>撤销重置</button>
+            </> : <>
+              <span>待记录 <b>{digital(time.pending)}</b></span>
+              <button className="link" onClick={()=>edit('save')} disabled={!time.pending}><NotebookPen/>记入今天</button>
+            </>}
+          </div>:time.ready?<Presets seconds={clock.seconds} change={seconds=>{
             const model=current.current
             commit({...model,clock:createTimer(model.clock.topic,seconds)})
           }}/> :
@@ -279,12 +318,13 @@ export default function App() {
           <div className="timer-actions">
             <button className="primary" onClick={play}>
               {time.done?<Plus/>:time.active?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}
-              {time.done?'新一轮':time.ready?'开始专注':time.active?'暂停':'继续'}
+              {time.done?'新一轮':time.ready?(watch?'开始':'开始专注'):time.active?'暂停':'继续'}
             </button>
-            {time.ready ? <button className="secondary" onClick={()=>edit('new')}><Settings2/>自定义</button>:
+            {watch ? <button className="secondary" onClick={reset} disabled={time.ready}><RotateCcw/>重置</button>:
+              time.ready ? <button className="secondary" onClick={()=>edit('new')}><Settings2/>自定义</button>:
               <button className="secondary" onClick={()=>edit('save')} disabled={!time.pending}><NotebookPen/>记入今天</button>}
           </div>
-          {!time.ready&&!time.done&&<button className="link new-timer" onClick={()=>edit('new')}><Plus/>新计时</button>}
+          {!watch&&!time.ready&&!time.done&&<button className="link new-timer" onClick={()=>edit('new')}><Plus/>新计时</button>}
           {time.done&&<span className="finish-hint"><AlarmClockCheck/>{time.pending?'尚有未确认的时间':'本轮已经记录'}</span>}
         </section>}
       </main>
@@ -292,7 +332,7 @@ export default function App() {
         {!draft?<button className="today" onClick={()=>setScreen(screen==='stats'?'timer':'stats')} title="查看日、周、月统计">
           <ChartNoAxesColumn/><span>今日已记</span><b>{today?duration(today,true):'0 分钟'}</b>
           <strong>{digital(today)}</strong><ChevronRight/></button>:
-          <span className="rest-hint">{draft.kind==='save'?'剩余 '+digital(time.remaining):'自定义时长'}</span>}
+          <span className="rest-hint">{watch?'秒表 '+display:draft.kind==='save'?'剩余 '+display:'自定义时长'}</span>}
         <Switch text="悬浮窗" checked={prefs.floating} toggle={visibility}/>
       </footer>
     </section>

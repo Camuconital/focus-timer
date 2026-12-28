@@ -6,12 +6,14 @@ import { palettes } from './platform.ts'
 type Props = {
   data: Model, now: number, editing: boolean, inPip?: boolean,
   pause: () => void, hide: () => void, open: () => void, save: () => void,
+  reset: () => void, restoreReset: () => void,
   onMove: (pos: Position) => void, popOut?: () => void,
 }
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
-export function Capsule({ data, now, editing, inPip, pause, hide, open, save, onMove, popOut }: Props) {
+export function Capsule({ data, now, editing, inPip, pause, hide, open, save, reset, restoreReset, onMove, popOut }: Props) {
   const { clock, prefs } = data
+  const watch = clock.mode === 'stopwatch'
   const t = readTimer(clock,now)
   const [expanded,setExpanded] = useState(false)
   const [pinned,setPinned] = useState(false)
@@ -76,8 +78,14 @@ export function Capsule({ data, now, editing, inPip, pause, hide, open, save, on
     <button onClick={()=>{setExpanded(false);setPinned(false);open()}}><AppWindow/>打开 App</button>
     <button onClick={hide}><EyeOff/>隐藏</button>
   </div>
+  const record = <div className="caps-record">
+    <button className="caps-log" disabled={!t.pending||editing}
+      onClick={()=>{setExpanded(false);setPinned(false);save()}}>记入今天</button>
+    {watch&&<button className="caps-log" disabled={editing||(t.ready&&!data.beforeReset)}
+      onClick={data.beforeReset?restoreReset:reset}>{data.beforeReset?'撤销重置':'重置'}</button>}
+  </div>
   return <aside ref={box} style={inPip?colors:{...colors,left:x,top:y}}
-      aria-label={'悬浮计时器 · '+name} className={inPip?'pip-view':'floating'}
+      aria-label={(watch?'悬浮秒表 · ':'悬浮计时器 · ')+name} className={inPip?'pip-view':'floating'}
       onMouseEnter={()=>!start.current&&setExpanded(true)}
       onMouseLeave={()=>setExpanded(false)}
       onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node)){setPinned(false);setExpanded(false)}}}
@@ -100,24 +108,24 @@ export function Capsule({ data, now, editing, inPip, pause, hide, open, save, on
         }}>
         <svg className="progress-ring" viewBox="0 0 30 30" aria-hidden="true">
           <circle cx="15" cy="15" r="11.6" opacity=".23"/>
+          {watch&&<path d="M15 15V7" stroke="var(--ring)" transform={'rotate('+t.elapsed%60*6+' 15 15)'}/>}
           {t.fraction>0&&<circle cx="15" cy="15" r="11.6" pathLength="100" stroke="var(--ring)"
             strokeDasharray={t.fraction*100+' 100'} transform="rotate(-90 15 15)"/>}
           <circle cx="15" cy="15" r="2.1" stroke="none" fill="currentColor"/>
         </svg>
-        <span>{t.done&&t.pending?'时间到':digital(t.remaining)}</span>
+        <span>{t.done&&t.pending?'时间到':digital(t.display)}</span>
       </button>
       <button className="caps-run" aria-label={playLabel} onClick={pause}>
         <Symbol fill={editing||t.done?'none':'currentColor'}/>
       </button>
     </div>
-    {inPip ? <><div className="pip-summary"><span>{clock.topic}</span> · {status}</div>{actions}</> :
+    {inPip ? <><div className="pip-summary"><span>{clock.topic}</span> · {watch?'秒表 · ':''}{status}</div>{watch&&record}{actions}</> :
       opened && !moving && <div className={'caps-wrap '+(above?'up':'')} style={{left:shift,width:popWidth}}>
         <div className="caps-detail" style={{maxHeight:Math.max(65,available-19)}}>
           <div className="caps-topic"><b>{clock.topic}</b><span>{status}</span></div>
-          <div className="caps-row"><span>本轮已用</span>{digital(t.elapsed)}</div>
+          <div className="caps-row"><span>{watch?'秒表已用':'本轮已用'}</span>{digital(t.elapsed)}</div>
           <div className="caps-row"><span>待记录</span>{digital(t.pending)}</div>
-          <button className="caps-log" disabled={!t.pending||editing}
-            onClick={()=>{setExpanded(false);setPinned(false);save()}}>记入今天</button>
+          {record}
           {actions}
           {popOut&&<button className="caps-pip" onClick={popOut}><PictureInPicture2/>跨应用置顶</button>}
         </div>

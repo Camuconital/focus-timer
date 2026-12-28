@@ -11,8 +11,8 @@ using System.Windows;
 [assembly: AssemblyProduct("Focus Timer")]
 [assembly: AssemblyCompany("Camuconital")]
 [assembly: AssemblyDescription("悬浮学习计时器")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace FocusTimer

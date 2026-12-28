@@ -19,9 +19,9 @@ namespace FocusTimer
     {
         readonly Action<string> send;
         readonly Grid root, grip, hoverBox;
-        readonly Button toggle, log;
+        readonly Button toggle, log, reset;
         readonly Popup details;
-        readonly TextBlock remaining, topic, elapsed, fresh, status;
+        readonly TextBlock remaining, topic, elapsed, elapsedLabel, fresh, status;
         readonly Path arc, glyph;
         readonly DispatcherTimer show = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(155) };
         readonly DispatcherTimer hide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(270) };
@@ -59,6 +59,7 @@ namespace FocusTimer
             hoverBox=Lookup<Grid>("HoverBox");
             grip=Lookup<Grid>("Grip");
             toggle=Lookup<Button>("Toggle"); log=Lookup<Button>("LogTime");
+            reset=Lookup<Button>("ResetWatch"); elapsedLabel=Lookup<TextBlock>("ElapsedLabel");
             remaining=Lookup<TextBlock>("Remaining"); topic=Lookup<TextBlock>("Subject");
             elapsed=Lookup<TextBlock>("Elapsed"); fresh=Lookup<TextBlock>("Fresh");
             status=Lookup<TextBlock>("Status");
@@ -87,6 +88,7 @@ namespace FocusTimer
             MouseRightButtonUp += (s,e)=>PinOrDismiss();
             toggle.Click += (s,e) => send("toggle");
             log.Click += (s,e) => Act("save");
+            reset.Click += (s,e) => send((string)reset.Tag);
             Lookup<Button>("Open").Click += (s,e)=>Act("show");
             Lookup<Button>("HidePill").Click += (s,e)=>Act("visibility");
             Closing += (s,e) => {
@@ -210,6 +212,11 @@ namespace FocusTimer
             }
             topic.Text=state.topic;
             topic.ToolTip=state.topic;
+            elapsedLabel.Text=state.IsStopwatch ? "秒表已用" : "本轮已用";
+            reset.Visibility=state.IsStopwatch ? Visibility.Visible : Visibility.Collapsed;
+            reset.IsEnabled=state.CanReset;
+            reset.Tag=state.canUndoReset ? "undo-reset" : "reset";
+            reset.Content=state.canUndoReset ? "撤销重置" : "重置";
             if(state.floating)
             {
                 if(!hasPosition)
@@ -226,20 +233,26 @@ namespace FocusTimer
             }
         }
 
-        internal void PaintClock(Snapshot state,int seconds)
+        internal void PaintClock(Snapshot state,long seconds)
         {
-            remaining.Text=seconds>=state.seconds && state.settled<seconds
-                ? "时间到" : Snapshot.Digits(state.seconds-seconds);
+            remaining.Text=state.Finished(seconds) && state.settled<seconds
+                ? "时间到" : state.Display(seconds);
             elapsed.Text=Snapshot.Digits(seconds);
-            int pending=Math.Max(0,seconds-state.settled);
+            long pending=Math.Max(0,seconds-state.settled);
             fresh.Text=Snapshot.Digits(pending);
             status.Text=state.Status(seconds);
             log.IsEnabled=pending>0&&!state.editing;
             string action=state.Action(seconds);
             AutomationProperties.SetName(toggle,action);
             glyph.Data=Geometry.Parse(state.editing ? "M0,1 H14 V13 H0 Z M2,5 V11 H12 V5 Z" :
-                seconds>=state.seconds ? "M6,0 H8 V6 H14 V8 H8 V14 H6 V8 H0 V6 H6 Z" :
+                state.Finished(seconds) ? "M6,0 H8 V6 H14 V8 H8 V14 H6 V8 H0 V6 H6 Z" :
                 state.since.HasValue ? "M1,0 H5 V14 H1 Z M9,0 H13 V14 H9 Z" : "M1,0 L13,7 L1,14 Z");
+            if (state.IsStopwatch)
+            {
+                double sweep=2*Math.PI*(seconds%60)/60;
+                arc.Data=new LineGeometry(new Point(14,14),new Point(14+8*Math.Sin(sweep),14-8*Math.Cos(sweep)));
+                return;
+            }
             double progress=(double)seconds/state.seconds;
             if (progress<=0) {arc.Data=null;return;}
             var geometry=new StreamGeometry();

@@ -56,9 +56,10 @@
           <Path x:Name="Arc" Stroke="{DynamicResource Ring}" StrokeThickness="2.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
           <Ellipse Width="4" Height="4" Fill="{DynamicResource Ink}"/>
         </Grid>
-        <TextBlock Grid.Column="1" x:Name="Remaining" FontWeight="SemiBold" FontSize="21"
-                   Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center" Margin="0,0,6,2"
-                   Text="03:00:00"/>
+        <Viewbox Grid.Column="1" Margin="0,0,6,2" StretchDirection="DownOnly">
+          <TextBlock x:Name="Remaining" FontWeight="SemiBold" FontSize="21"
+                     Typography.NumeralAlignment="Tabular" Text="03:00:00"/>
+        </Viewbox>
       </Grid>
       <Button x:Name="Toggle" Grid.Column="1" HorizontalAlignment="Left" Width="34" Height="34"
               AutomationProperties.Name="开始">
@@ -87,14 +88,18 @@
           </Grid>
           <Border Height="1" Background="{DynamicResource Soft}" Margin="0,6,0,7"/>
           <Grid Height="23">
-            <TextBlock Opacity=".8" Text="本轮已用"/>
+            <TextBlock x:Name="ElapsedLabel" Opacity=".8" Text="本轮已用"/>
             <TextBlock x:Name="Elapsed" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
           </Grid>
           <Grid Height="23">
             <TextBlock Opacity=".8" Text="待记录"/>
             <TextBlock x:Name="Fresh" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
           </Grid>
-          <Button x:Name="LogTime" Content="记入今天" Margin="0,9,0,7"/>
+          <Grid Margin="0,9,0,7">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Button x:Name="LogTime" Content="记入今天"/>
+            <Button x:Name="ResetWatch" Grid.Column="1" Content="重置" Margin="7,0,0,0" Width="93" Visibility="Collapsed"/>
+          </Grid>
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="7"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Button x:Name="Open" Content="打开 App"/>
